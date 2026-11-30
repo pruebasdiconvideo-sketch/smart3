@@ -50,7 +50,7 @@ public class SecurityConfig {
                 // Rutas de Producción y Proyectos (V05, V06, V07)
                 .requestMatchers("/produccion/aprobaciones", "/api/produccion/solicitudes/*/aprobar", "/api/produccion/solicitudes/*/rechazar").hasRole("ADMIN")
                 .requestMatchers(HttpMethod.GET, "/produccion/proyectos", "/produccion/solicitudes", "/api/produccion/**").hasAnyRole("JEFE_PRODUCCION", "ADMIN")
-                .requestMatchers(HttpMethod.POST, "/api/produccion/**").hasRole("JEFE_PRODUCCION")
+                .requestMatchers(HttpMethod.POST, "/api/produccion/**").hasAnyRole("JEFE_PRODUCCION", "ADMIN")
                 .requestMatchers(HttpMethod.PUT, "/api/produccion/**").hasAnyRole("JEFE_PRODUCCION", "ADMIN")
                 .requestMatchers(HttpMethod.DELETE, "/api/produccion/**").hasAnyRole("JEFE_PRODUCCION", "ADMIN")
 

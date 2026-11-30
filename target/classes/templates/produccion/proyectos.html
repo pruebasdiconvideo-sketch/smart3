@@ -239,7 +239,10 @@
         };
         const res = await fetch("/api/produccion/proyectos", { method:"POST", headers:{ "Content-Type":"application/json" }, body: JSON.stringify(data) });
         if (res.ok) { SPO.toast("Proyecto registrado.", "success"); setTimeout(() => location.reload(), 700); }
-        else { const err = await res.json().catch(() => ({ error:"Error al registrar." })); SPO.toast(err.error, "danger"); }
+        else {
+          const err = await res.json().catch(() => ({ error:"Error al registrar." }));
+          SPO.toast(res.status === 403 ? "No tiene permisos para crear proyectos." : (err.error || "Error al registrar."), "danger");
+        }
       });
 
       // --- Ver Detalle ---

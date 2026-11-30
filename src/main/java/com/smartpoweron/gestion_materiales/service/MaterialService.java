@@ -1,8 +1,10 @@
 package com.smartpoweron.gestion_materiales.service;
 
+import com.smartpoweron.gestion_materiales.model.DetalleOrdenCompra;
 import com.smartpoweron.gestion_materiales.model.Material;
 import com.smartpoweron.gestion_materiales.model.OrdenCompra;
 import com.smartpoweron.gestion_materiales.model.Usuario;
+import com.smartpoweron.gestion_materiales.repository.DetalleOrdenCompraRepository;
 import com.smartpoweron.gestion_materiales.repository.MaterialRepository;
 import com.smartpoweron.gestion_materiales.repository.OrdenCompraRepository;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -13,6 +15,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 
@@ -21,6 +24,7 @@ public class MaterialService {
 
     @Autowired private MaterialRepository materialRepository;
     @Autowired private OrdenCompraRepository ordenCompraRepository;
+    @Autowired private DetalleOrdenCompraRepository detalleOrdenCompraRepository;
     @Autowired private TrazabilidadService trazabilidadService;
 
     public List<Material> listarMateriales() {
@@ -35,7 +39,82 @@ public class MaterialService {
         return ordenCompraRepository.findByEstado("ABIERTA");
     }
 
+    /**
+     * Registra la cabecera y el detalle de una orden de compra.
+     *
+     * <p>Crea la {@link OrdenCompra} con su {@code origen} (CLIENTE o INTERNA)
+     * y las líneas {@link DetalleOrdenCompra} (material, cantidad y precio
+     * unitario). La recepción física validada que incrementa el stock se
+     * realiza después vía {@code /api/almacen/ingresos}; crear la orden no
+     * incrementa existencias (regla de integridad del Capítulo 4, apartado
+     * 7.3.4). Endpoint documentado: {@code POST /api/almacen/ordenes-compra}.</p>
+     */
+    @Transactional
+    public OrdenCompra registrarOrdenCompra(String codigo, String proveedor, String origen,
+                                            List<Long> idsMateriales, List<Integer> cantidades,
+                                            List<BigDecimal> precios) {
+        if (codigo == null || codigo.trim().isEmpty()) {
+            throw new RuntimeException("Debe indicar un código de orden de compra.");
+        }
+        String codigoNormalizado = codigo.trim().toUpperCase();
+        if (ordenCompraRepository.findByCodigo(codigoNormalizado).isPresent()) {
+            throw new RuntimeException("Ya existe una orden de compra con el código " + codigoNormalizado + ".");
+        }
+        if (idsMateriales == null || idsMateriales.isEmpty()) {
+            throw new RuntimeException("La orden de compra debe incluir al menos un material.");
+        }
+
+        OrdenCompra oc = new OrdenCompra();
+        oc.setCodigo(codigoNormalizado);
+        oc.setProveedor(proveedor != null && !proveedor.trim().isEmpty() ? proveedor.trim() : "Proveedor General");
+        oc.setFechaEmision(LocalDate.now());
+        oc.setOrigen((origen == null || origen.isBlank()) ? "INTERNA" : origen.trim().toUpperCase());
+        oc.setEstado("ABIERTA");
+
+        List<DetalleOrdenCompra> lineas = new ArrayList<>();
+        for (int i = 0; i < idsMateriales.size(); i++) {
+            int cant = cantidades.get(i);
+            if (cant <= 0) {
+                throw new RuntimeException("La cantidad de cada línea debe ser mayor a cero.");
+            }
+            Long idMat = idsMateriales.get(i);
+            Material mat = materialRepository.findById(idMat)
+                    .orElseThrow(() -> new RuntimeException("Material no encontrado (id=" + idMat + ")."));
+            BigDecimal precio = (precios != null && i < precios.size() && precios.get(i) != null)
+                    ? precios.get(i) : mat.getPrecioUnitario();
+
+            DetalleOrdenCompra linea = new DetalleOrdenCompra();
+            linea.setOrdenCompra(oc);
+            linea.setMaterial(mat);
+            linea.setCantidad(cant);
+            linea.setPrecioUnitario(precio);
+            lineas.add(linea);
+        }
+        oc.setDetalle(lineas);
+        return ordenCompraRepository.save(oc);
+    }
+
     public Material registrarMaterialCatalogo(Material material) {
+        if (material.getCodigo() == null || material.getCodigo().trim().isEmpty()) {
+            throw new RuntimeException("Debe indicar el código del material.");
+        }
+        if (material.getNombre() == null || material.getNombre().trim().isEmpty()) {
+            throw new RuntimeException("Debe indicar el nombre del material.");
+        }
+        if (material.getEspecificacionTecnica() == null || material.getEspecificacionTecnica().trim().isEmpty()) {
+            throw new RuntimeException("Debe indicar la especificación técnica.");
+        }
+        if (material.getProyectoAsignado() == null || material.getProyectoAsignado().trim().isEmpty()) {
+            throw new RuntimeException("Debe indicar el proyecto destino.");
+        }
+        material.setCodigo(material.getCodigo().trim());
+        material.setNombre(material.getNombre().trim());
+        material.setEspecificacionTecnica(material.getEspecificacionTecnica().trim());
+        material.setProyectoAsignado(material.getProyectoAsignado().trim());
+        material.setUbicacion(material.getUbicacion() != null ? material.getUbicacion().trim() : null);
+        if (material.getStockMinimo() == null) {
+            material.setStockMinimo(0);
+        }
         if (materialRepository.existsByCodigoAndProyectoAsignado(material.getCodigo(), material.getProyectoAsignado())) {
             throw new RuntimeException("Este código de material ya está registrado para el proyecto seleccionado.");
         }
@@ -122,6 +201,20 @@ public class MaterialService {
     @Transactional
     public Material actualizarMaterial(Long id, Material datos) {
         Material m = obtenerPorId(id);
+        if (datos.getCodigo() == null || datos.getCodigo().trim().isEmpty()) {
+            throw new RuntimeException("Debe indicar el código del material.");
+        }
+        if (datos.getNombre() == null || datos.getNombre().trim().isEmpty()) {
+            throw new RuntimeException("Debe indicar el nombre del material.");
+        }
+        if (datos.getEspecificacionTecnica() == null || datos.getEspecificacionTecnica().trim().isEmpty()) {
+            throw new RuntimeException("Debe indicar la especificación técnica.");
+        }
+        datos.setCodigo(datos.getCodigo().trim());
+        datos.setNombre(datos.getNombre().trim());
+        datos.setEspecificacionTecnica(datos.getEspecificacionTecnica().trim());
+        datos.setProyectoAsignado(datos.getProyectoAsignado() != null ? datos.getProyectoAsignado().trim() : null);
+        datos.setUbicacion(datos.getUbicacion() != null ? datos.getUbicacion().trim() : null);
 
         // Validar unicidad de (codigo, proyectoAsignado) si alguno cambia.
         boolean cambiaCodigo = !Objects.equals(m.getCodigo(), datos.getCodigo());

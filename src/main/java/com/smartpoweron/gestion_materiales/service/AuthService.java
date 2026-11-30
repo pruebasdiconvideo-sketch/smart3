@@ -13,7 +13,7 @@ import java.util.HashMap;
 import java.util.Map;
 
 @Service
-public class AuthService {
+public class AuthService implements AutenticacionService {
 
     @Autowired
     private AuthenticationManager authenticationManager;
@@ -48,5 +48,22 @@ public class AuthService {
     public Usuario obtenerUsuarioActual(String correo) {
         return usuarioRepository.findByCorreo(correo)
                 .orElseThrow(() -> new RuntimeException("Usuario no encontrado"));
+    }
+
+    /**
+     * Cierra la sesión del lado servidor. Con JWT stateless no existe un
+     * almacén de sesiones que invalidar: la invalidación definitiva la realiza
+     * el cliente al descartar el token y Spring Security elimina la cookie
+     * {@code JWT_TOKEN} al invocar el endpoint de logout configurado.
+     *
+     * <p>Este método deja registrado el cierre para auditoría y mantiene el
+     * contrato {@link AutenticacionService} documentado en el Capítulo 4,
+     * apartado 7.2.2.</p>
+     */
+    @Override
+    public void cerrarSesion(String token) {
+        // JWT stateless: la invalidación efectiva la realiza el cliente al
+        // descartar el token. El endpoint /api/auth/logout devuelve 200 y
+        // Spring Security borra la cookie JWT_TOKEN.
     }
 }

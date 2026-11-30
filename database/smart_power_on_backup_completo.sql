@@ -239,10 +239,12 @@ CREATE TABLE `orden_compra` (
   `codigo` varchar(50) COLLATE utf8mb4_unicode_ci NOT NULL,
   `proveedor` varchar(150) COLLATE utf8mb4_unicode_ci NOT NULL,
   `fecha_emision` date NOT NULL,
+  `origen` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'INTERNA',
   `estado` varchar(30) COLLATE utf8mb4_unicode_ci DEFAULT 'ABIERTA',
   PRIMARY KEY (`id_orden_compra`),
   UNIQUE KEY `codigo` (`codigo`),
-  CONSTRAINT `orden_compra_chk_1` CHECK ((`estado` in (_utf8mb4'ABIERTA',_utf8mb4'CERRADA')))
+  CONSTRAINT `orden_compra_chk_1` CHECK ((`estado` in (_utf8mb4'ABIERTA',_utf8mb4'CERRADA'))),
+  CONSTRAINT `orden_compra_chk_2` CHECK ((`origen` in (_utf8mb4'CLIENTE',_utf8mb4'INTERNA')))
 ) ENGINE=InnoDB AUTO_INCREMENT=8 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
@@ -252,8 +254,40 @@ CREATE TABLE `orden_compra` (
 
 LOCK TABLES `orden_compra` WRITE;
 /*!40000 ALTER TABLE `orden_compra` DISABLE KEYS */;
-INSERT INTO `orden_compra` VALUES (4,'OC-SAYA-2026-001','Siemens S.A.C. (Smart Infrastructure)','2026-01-15','ABIERTA'),(5,'OC-SAYA-2026-002','Phoenix Contact Perú S.A.C.','2026-01-20','ABIERTA'),(6,'OC-SAYA-2026-003','Schneider Electric Perú S.A.','2026-02-01','ABIERTA'),(7,'OC-BETA-S03','Siemens S.A.C. (Smart Infrastructure)','2026-11-19','ABIERTA');
+INSERT INTO `orden_compra` (`id_orden_compra`,`codigo`,`proveedor`,`fecha_emision`,`origen`,`estado`) VALUES (4,'OC-SAYA-2026-001','Siemens S.A.C. (Smart Infrastructure)','2026-01-15','INTERNA','ABIERTA'),(5,'OC-SAYA-2026-002','Phoenix Contact Perú S.A.C.','2026-01-20','INTERNA','ABIERTA'),(6,'OC-SAYA-2026-003','Schneider Electric Perú S.A.','2026-02-01','INTERNA','ABIERTA'),(7,'OC-BETA-S03','Siemens S.A.C. (Smart Infrastructure)','2026-11-19','CLIENTE','ABIERTA');
 /*!40000 ALTER TABLE `orden_compra` ENABLE KEYS */;
+UNLOCK TABLES;
+
+--
+-- Table structure for table `detalle_orden_compra`
+--
+
+DROP TABLE IF EXISTS `detalle_orden_compra`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!50503 SET character_set_client = utf8mb4 */;
+CREATE TABLE `detalle_orden_compra` (
+  `id_detalle_oc` bigint NOT NULL AUTO_INCREMENT,
+  `id_orden_compra` bigint NOT NULL,
+  `id_material` bigint NOT NULL,
+  `cantidad` int NOT NULL,
+  `precio_unitario` decimal(10,2) NOT NULL,
+  PRIMARY KEY (`id_detalle_oc`),
+  KEY `id_orden_compra` (`id_orden_compra`),
+  KEY `id_material` (`id_material`),
+  CONSTRAINT `detalle_orden_compra_ibfk_1` FOREIGN KEY (`id_orden_compra`) REFERENCES `orden_compra` (`id_orden_compra`) ON DELETE CASCADE,
+  CONSTRAINT `detalle_orden_compra_ibfk_2` FOREIGN KEY (`id_material`) REFERENCES `material` (`id_material`),
+  CONSTRAINT `detalle_orden_compra_chk_1` CHECK ((`cantidad` > 0)),
+  CONSTRAINT `detalle_orden_compra_chk_2` CHECK ((`precio_unitario` >= 0))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
+-- Dumping data for table `detalle_orden_compra`
+--
+
+LOCK TABLES `detalle_orden_compra` WRITE;
+/*!40000 ALTER TABLE `detalle_orden_compra` DISABLE KEYS */;
+/*!40000 ALTER TABLE `detalle_orden_compra` ENABLE KEYS */;
 UNLOCK TABLES;
 
 --

@@ -195,6 +195,21 @@ class ModulosCrudIntegrationTest {
     // ===== CRUD REST =====
 
     @Test @WithMockUser(username = CORREO, roles = {"ADMIN"})
+    void crearProyectoComoAdmin() throws Exception {
+        String body = """
+            {"codigo":"S03-NUEVO","cliente":"Cliente Nuevo","fechaInicio":"2026-02-01",
+             "fechaEntregaEstimada":"2026-08-01","responsable":"Resp Nuevo"}
+            """;
+        mockMvc.perform(post("/api/produccion/proyectos")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.codigo").value("S03-NUEVO"));
+        assert proyectoRepository.findAll().stream()
+            .anyMatch(p -> "S03-NUEVO".equals(p.getCodigo()));
+    }
+
+    @Test @WithMockUser(username = CORREO, roles = {"ADMIN"})
     void crudProyecto() throws Exception {
         Long id = proyecto.getIdProyecto();
         String body = """

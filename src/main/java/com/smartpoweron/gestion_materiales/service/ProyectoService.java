@@ -22,6 +22,18 @@ public class ProyectoService {
     }
 
     public Proyecto crearProyecto(Proyecto proyecto) {
+        if (proyecto.getCodigo() == null || proyecto.getCodigo().trim().isEmpty()) {
+            throw new RuntimeException("Debe indicar el código del proyecto.");
+        }
+        if (proyecto.getCliente() == null || proyecto.getCliente().trim().isEmpty()) {
+            throw new RuntimeException("Debe indicar el cliente o subestación.");
+        }
+        if (proyecto.getFechaInicio() == null) {
+            throw new RuntimeException("Debe indicar la fecha de inicio.");
+        }
+        proyecto.setCodigo(proyecto.getCodigo().trim());
+        proyecto.setCliente(proyecto.getCliente().trim());
+        proyecto.setResponsable(proyecto.getResponsable() != null ? proyecto.getResponsable().trim() : null);
         if (proyectoRepository.existsByCodigo(proyecto.getCodigo())) {
             throw new RuntimeException("Ya existe un proyecto con ese código.");
         }
@@ -42,6 +54,18 @@ public class ProyectoService {
     public Proyecto actualizarProyecto(Long id, String codigo, String cliente, LocalDate fechaInicio,
                                        LocalDate fechaEntregaEstimada, String responsable, String estado) {
         Proyecto p = obtenerPorId(id);
+        if (codigo == null || codigo.trim().isEmpty()) {
+            throw new RuntimeException("Debe indicar el código del proyecto.");
+        }
+        if (cliente == null || cliente.trim().isEmpty()) {
+            throw new RuntimeException("Debe indicar el cliente o subestación.");
+        }
+        if (fechaInicio == null) {
+            throw new RuntimeException("Debe indicar la fecha de inicio.");
+        }
+        codigo = codigo.trim();
+        cliente = cliente.trim();
+        responsable = responsable != null ? responsable.trim() : null;
         if (!Objects.equals(p.getCodigo(), codigo) && proyectoRepository.existsByCodigo(codigo)) {
             throw new RuntimeException("Ya existe otro proyecto con ese código.");
         }

@@ -8,7 +8,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 @Service
 public class DespachoService {
@@ -17,6 +19,7 @@ public class DespachoService {
     @Autowired private DespachoRepository despachoRepository;
     @Autowired private EntregaRepository entregaRepository;
     @Autowired private MaterialRepository materialRepository;
+    @Autowired private DetalleSolicitudRepository detalleSolicitudRepository;
     @Autowired private TrazabilidadService trazabilidadService;
 
     public List<Solicitud> listarColaDespacho() {
@@ -33,6 +36,35 @@ public class DespachoService {
 
     public List<Entrega> listarEntregasConfirmadas() {
         return entregaRepository.findAll(Sort.by(Sort.Direction.DESC, "idEntrega"));
+    }
+
+    /**
+     * Valida que el código digitado por el almacenero corresponda al material
+     * de la línea de solicitud indicada, antes de registrar el despacho.
+     * Documentado en el Capítulo 4, apartado 7.5 (endpoint
+     * {@code GET /api/despacho/validar}).
+     */
+    public Map<String, Object> validarCodigo(Long idDetalleSolicitud, String codigoDigitado) {
+        DetalleSolicitud detSol = detalleSolicitudRepository.findById(idDetalleSolicitud)
+                .orElseThrow(() -> new RuntimeException("Línea de solicitud no encontrada (id=" + idDetalleSolicitud + ")."));
+
+        String codigoEsperado = detSol.getMaterial().getCodigo();
+        String digitado = codigoDigitado == null ? "" : codigoDigitado.trim();
+        boolean valido = !digitado.isEmpty() && codigoEsperado.equalsIgnoreCase(digitado);
+
+        Map<String, Object> resultado = new LinkedHashMap<>();
+        resultado.put("valido", valido);
+        resultado.put("idDetalleSolicitud", detSol.getIdDetalleSolicitud());
+        resultado.put("idMaterial", detSol.getMaterial().getIdMaterial());
+        resultado.put("codigoEsperado", codigoEsperado);
+        resultado.put("codigoDigitado", digitado);
+        resultado.put("material", detSol.getMaterial().getNombre());
+        if (!valido) {
+            resultado.put("mensaje", digitado.isEmpty()
+                    ? "No se recibió ningún código para validar."
+                    : "El código digitado no coincide con el material de la línea.");
+        }
+        return resultado;
     }
 
     @Transactional

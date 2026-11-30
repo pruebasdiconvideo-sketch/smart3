@@ -11,7 +11,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 
 @Service
@@ -120,5 +122,63 @@ public class SolicitudService {
                 "No se puede eliminar: la solicitud tiene despachos asociados. "
                 + "Anule o elimine primero los despachos relacionados.");
         }
+    }
+
+    /**
+     * Verifica la disponibilidad de stock para cada línea de la solicitud.
+     *
+     * <p>Para cada {@link DetalleSolicitud} compara la cantidad pendiente
+     * (solicitada menos despachada) con el {@code stock_actual} del material.
+     * Devuelve un resumen con el estado de cobertura. Documentado en el
+     * Capítulo 4, apartado 7.5 (endpoint
+     * {@code POST /api/produccion/solicitudes/{id}/verificar-stock}).</p>
+     */
+    @Transactional
+    public Map<String, Object> verificarStock(Long idSolicitud) {
+        Solicitud s = obtenerPorId(idSolicitud);
+        List<Map<String, Object>> faltantes = new ArrayList<>();
+        int totalItems = 0;
+
+        for (DetalleSolicitud det : s.getDetalles()) {
+            totalItems++;
+            int pendiente = det.getCantidadSolicitada() - det.getCantidadDespachada();
+            int disponible = det.getMaterial().getStockActual();
+            int faltante = Math.max(0, pendiente - disponible);
+            if (faltante > 0) {
+                Map<String, Object> f = new LinkedHashMap<>();
+                f.put("idMaterial", det.getMaterial().getIdMaterial());
+                f.put("codigo", det.getMaterial().getCodigo());
+                f.put("material", det.getMaterial().getNombre());
+                f.put("cantidadSolicitada", det.getCantidadSolicitada());
+                f.put("cantidadDespachada", det.getCantidadDespachada());
+                f.put("pendiente", pendiente);
+                f.put("stockActual", disponible);
+                f.put("faltante", faltante);
+                faltantes.add(f);
+            }
+        }
+
+        Map<String, Object> resultado = new LinkedHashMap<>();
+        resultado.put("idSolicitud", s.getIdSolicitud());
+        resultado.put("estado", s.getEstado());
+        resultado.put("totalItems", totalItems);
+        resultado.put("itemsConFaltantes", faltantes.size());
+        resultado.put("completo", faltantes.isEmpty());
+        resultado.put("faltantes", faltantes);
+        return resultado;
+    }
+
+    /**
+     * Devuelve los materiales y cantidades faltantes para cubrir la solicitud.
+     * Documentado en el Capítulo 4, apartado 7.5 (endpoint
+     * {@code GET /api/produccion/solicitudes/{id}/faltantes}).
+     */
+    @Transactional
+    public List<Map<String, Object>> listarFaltantes(Long idSolicitud) {
+        @SuppressWarnings("unchecked")
+        Map<String, Object> verificacion = verificarStock(idSolicitud);
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> faltantes = (List<Map<String, Object>>) verificacion.get("faltantes");
+        return faltantes;
     }
 }
