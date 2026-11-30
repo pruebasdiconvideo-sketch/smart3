@@ -1,6 +1,7 @@
 package com.smartpoweron.gestion_materiales;
 
 import com.smartpoweron.gestion_materiales.model.Material;
+import com.smartpoweron.gestion_materiales.model.Proyecto;
 import com.smartpoweron.gestion_materiales.model.Rol;
 import com.smartpoweron.gestion_materiales.model.Usuario;
 import com.smartpoweron.gestion_materiales.repository.DetalleSolicitudRepository;
@@ -75,6 +76,15 @@ class CatalogoCrudIntegrationTest {
         admin.setDescripcion("Administrador");
         rolRepository.save(admin);
 
+        Proyecto proyecto = new Proyecto();
+        proyecto.setCodigo("S02-LIMA-NTE");
+        proyecto.setCliente("Cliente Inventario");
+        proyecto.setFechaInicio(java.time.LocalDate.of(2026, 1, 1));
+        proyecto.setFechaEntregaEstimada(java.time.LocalDate.of(2026, 6, 1));
+        proyecto.setResponsable("Resp Inventario");
+        proyecto.setEstado("EN_PROCESO");
+        proyectoRepository.save(proyecto);
+
         Usuario u = new Usuario();
         u.setNombreCompleto("Admin Test");
         u.setCorreo(CORREO_ADMIN);
@@ -103,6 +113,7 @@ class CatalogoCrudIntegrationTest {
         mockMvc.perform(get("/almacen/catalogo"))
                 .andExpect(status().isOk())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.TEXT_HTML))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("S02-LIMA-NTE")))
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("Acciones")))
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("abrirDetalle")))
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("abrirEditar")))

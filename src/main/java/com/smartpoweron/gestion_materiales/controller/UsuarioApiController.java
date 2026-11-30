@@ -10,12 +10,8 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Módulo M0 – Acceso. API REST de usuarios (V15).
- *
- * <p>Operaciones documentadas en el Capítulo 4, apartado 7.5:
- * {@code GET/POST /api/admin/usuarios}, {@code PUT /api/admin/usuarios/{id}} y
- * {@code PATCH /api/admin/usuarios/{id}/desactivar} (baja lógica sin eliminar
- * el historial).</p>
+ * Módulo M0 – Acceso. API REST de usuarios.
+ * Las operaciones de baja conservan el historial mediante desactivación lógica.
  */
 @RestController
 @RequestMapping("/api/admin/usuarios")
@@ -62,24 +58,43 @@ public class UsuarioApiController {
         }
     }
 
-    /** Cambio de estado explícito (activo/inactivo). Conservado por compatibilidad con la interfaz. */
     @PutMapping("/{id}/estado")
     public ResponseEntity<?> cambiarEstadoUsuario(@PathVariable Long id, @RequestBody Map<String, Boolean> body) {
-        return ResponseEntity.ok(usuarioService.cambiarEstado(id, body.get("activo")));
+        try {
+            if (body.get("activo") == null) {
+                return ResponseEntity.badRequest().body(Map.of("error", "Debe indicar el estado activo."));
+            }
+            Usuario u = usuarioService.cambiarEstado(id, body.get("activo"));
+            return ResponseEntity.ok(Map.of("ok", true, "id", u.getIdUsuario(), "activo", u.getActivo()));
+        } catch (Exception e) {
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        }
     }
 
-    /** Baja lógica documentada en el informe: desactiva la cuenta sin eliminar el historial. */
     @PatchMapping("/{id}/desactivar")
     public ResponseEntity<?> desactivarUsuario(@PathVariable Long id) {
-        Usuario u = usuarioService.cambiarEstado(id, false);
-        return ResponseEntity.ok(Map.of("ok", true, "id", u.getIdUsuario(), "activo", u.getActivo()));
+        try {
+            Usuario u = usuarioService.cambiarEstado(id, false);
+            return ResponseEntity.ok(Map.of("ok", true, "id", u.getIdUsuario(), "activo", u.getActivo()));
+        } catch (Exception e) {
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        }
     }
 
+    /**
+     * Compatibilidad con clientes que aún llaman DELETE:
+     * realiza baja lógica para no perder la trazabilidad histórica.
+     */
     @DeleteMapping("/{id}")
     public ResponseEntity<?> eliminarUsuario(@PathVariable Long id) {
         try {
-            usuarioService.eliminarUsuario(id);
-            return ResponseEntity.ok(Map.of("ok", true, "id", id));
+            Usuario u = usuarioService.cambiarEstado(id, false);
+            return ResponseEntity.ok(Map.of(
+                "ok", true,
+                "id", u.getIdUsuario(),
+                "activo", u.getActivo(),
+                "mensaje", "Usuario desactivado; se conservó su historial."
+            ));
         } catch (Exception e) {
             return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
         }

@@ -234,7 +234,7 @@
           codigo: document.getElementById("codigo").value.trim(),
           cliente: document.getElementById("cliente").value.trim(),
           fechaInicio: document.getElementById("fechaInicio").value,
-          fechaEntregaEstimada: document.getElementById("fechaEntregaEstimada").value,
+          fechaEntregaEstimada: document.getElementById("fechaEntregaEstimada").value || null,
           responsable: document.getElementById("responsable").value.trim(),
         };
         const res = await fetch("/api/produccion/proyectos", { method:"POST", headers:{ "Content-Type":"application/json" }, body: JSON.stringify(data) });

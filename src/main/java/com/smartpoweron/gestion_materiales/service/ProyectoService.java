@@ -18,9 +18,12 @@ public class ProyectoService {
     private ProyectoRepository proyectoRepository;
 
     public List<Proyecto> listarProyectos() {
-        return proyectoRepository.findAll();
+        return proyectoRepository.findAll().stream()
+                .sorted((a, b) -> b.getIdProyecto().compareTo(a.getIdProyecto()))
+                .toList();
     }
 
+    @Transactional
     public Proyecto crearProyecto(Proyecto proyecto) {
         if (proyecto.getCodigo() == null || proyecto.getCodigo().trim().isEmpty()) {
             throw new RuntimeException("Debe indicar el código del proyecto.");

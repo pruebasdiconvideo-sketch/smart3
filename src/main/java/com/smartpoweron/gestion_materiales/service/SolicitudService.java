@@ -15,6 +15,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.HashSet;
 
 @Service
 public class SolicitudService {
@@ -46,12 +47,18 @@ public class SolicitudService {
         if (idsMateriales == null || idsMateriales.isEmpty()) {
             throw new RuntimeException("Debe incluir al menos un material en la solicitud.");
         }
+        if (cantidades == null || cantidades.size() != idsMateriales.size()) {
+            throw new RuntimeException("Debe enviar una cantidad válida por cada material.");
+        }
+        if (new HashSet<>(idsMateriales).size() != idsMateriales.size()) {
+            throw new RuntimeException("No se permite repetir un material en la misma solicitud.");
+        }
 
         Solicitud solicitud = new Solicitud();
         solicitud.setProyecto(proyecto);
         solicitud.setUsuarioSolicitante(solicitante);
         solicitud.setCostoTotal(BigDecimal.ZERO);
-        solicitud.setEstado("LISTA_DESPACHO");
+        solicitud.setEstado("RETENIDA");
 
         List<DetalleSolicitud> detalles = new ArrayList<>();
 
@@ -78,6 +85,9 @@ public class SolicitudService {
     public Solicitud aprobarSolicitudRetenida(Long idSolicitud, Usuario admin) {
         Solicitud sol = solicitudRepository.findById(idSolicitud)
                 .orElseThrow(() -> new RuntimeException("Solicitud no encontrada."));
+        if (!"RETENIDA".equals(sol.getEstado())) {
+            throw new RuntimeException("Solo se pueden aprobar solicitudes en estado RETENIDA.");
+        }
         sol.setEstado("LISTA_DESPACHO");
         return solicitudRepository.save(sol);
     }
@@ -85,6 +95,9 @@ public class SolicitudService {
     public Solicitud rechazarSolicitudRetenida(Long idSolicitud, Usuario admin) {
         Solicitud sol = solicitudRepository.findById(idSolicitud)
                 .orElseThrow(() -> new RuntimeException("Solicitud no encontrada."));
+        if (!"RETENIDA".equals(sol.getEstado())) {
+            throw new RuntimeException("Solo se pueden rechazar solicitudes en estado RETENIDA.");
+        }
         sol.setEstado("RECHAZADA");
         return solicitudRepository.save(sol);
     }
